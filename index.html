@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sismos Venezuela — Monitor en vivo (USGS)</title>
+<meta name="description" content="Monitor de actividad sísmica en Venezuela con datos oficiales del USGS. Informa, no predice. Números de emergencia, réplicas y guía de qué hacer.">
+<meta name="theme-color" content="#0e1518">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  :root{
+    --ink:#0e1518; --ink2:#141e23; --panel:#18242a; --line:#26343b;
+    --text:#e7eef0; --muted:#8ba1a9; --faint:#5e757d;
+    --m-lo:#5d93b3; --m-mid:#4faf9f; --m-gold:#cbb15a; --m-amber:#d98a3d; --m-burnt:#cf6336; --m-red:#c23a2e;
+    --ok:#4faf9f; --sos:#c23a2e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--ink);color:var(--text);font-family:"IBM Plex Sans",system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:980px;margin:0 auto;padding:0 18px}
+  a{color:#8fd0c2}
+
+  header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101a1f,#0e1518)}
+  .head-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;max-width:980px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .pulse{width:11px;height:11px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(79,175,159,.6);animation:pl 2.4s infinite;flex:0 0 auto}
+  @keyframes pl{0%{box-shadow:0 0 0 0 rgba(79,175,159,.55)}70%{box-shadow:0 0 0 9px rgba(79,175,159,0)}100%{box-shadow:0 0 0 0 rgba(79,175,159,0)}}
+  .brand h1{font-size:16px;font-weight:700;margin:0;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .sub{font-size:11px;color:var(--muted);font-family:"IBM Plex Mono",monospace;letter-spacing:.5px}
+  .updated{text-align:right;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);white-space:nowrap}
+  .updated b{color:var(--text);font-weight:500}
+  #trace{display:block;width:100%;height:34px;background:#0c1316}
+
+  .offline{display:none;background:#3a2a16;color:#f0cf9a;border-bottom:1px solid #5a4324;font-size:13px;text-align:center;padding:7px;font-family:"IBM Plex Mono",monospace}
+  body.is-offline .offline{display:block}
+
+  .disc{background:#1a2228;border:1px solid var(--line);border-left:3px solid var(--m-amber);border-radius:8px;padding:13px 15px;margin:18px 0;font-size:13.5px}
+  .disc b{color:#f0d9a8}
+  .disc .big{display:block;font-size:14.5px;color:var(--text);font-weight:600;margin-bottom:3px}
+
+  .eyebrow{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faint);margin:30px 0 12px;display:flex;align-items:center;gap:10px}
+  .eyebrow .ln{height:1px;background:var(--line);flex:1}
+
+  /* Emergencias */
+  .sos-main{display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,#241313,#1c1110);border:1px solid #4a2a24;border-radius:12px;padding:16px 18px;margin-bottom:10px;text-decoration:none}
+  .sos-main .num{font-family:"IBM Plex Mono",monospace;font-size:46px;font-weight:600;color:#f0a08f;line-height:1}
+  .sos-main .lbl{color:var(--text);font-weight:600;font-size:15px}
+  .sos-main .lbl small{display:block;color:var(--muted);font-weight:400;font-size:12px;font-family:"IBM Plex Mono",monospace;margin-top:2px}
+  .sos-main .call{margin-left:auto;background:var(--sos);color:#fff;font-weight:600;font-size:14px;padding:11px 16px;border-radius:9px;white-space:nowrap}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .nums a{display:flex;flex-direction:column;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;text-decoration:none;color:var(--text)}
+  .nums a .n{font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;color:#cfe7e0}
+  .nums a .t{font-size:12px;color:var(--muted);margin-top:2px}
+  .note-help{font-size:12.5px;color:var(--muted);margin:10px 2px 0;border-left:2px solid var(--line);padding-left:11px}
+  .dir{margin-top:12px}
+  .dir .vnote{font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin-bottom:8px}
+  details.st{background:var(--ink2);border:1px solid var(--line);border-radius:10px;margin-bottom:7px;overflow:hidden}
+  details.st>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+  details.st>summary::-webkit-details-marker{display:none}
+  details.st>summary .chev{margin-left:auto;color:var(--faint);font-family:"IBM Plex Mono",monospace;font-size:12px;transition:transform .15s}
+  details.st[open]>summary .chev{transform:rotate(90deg)}
+  details.st>summary .zone{font-family:"IBM Plex Mono",monospace;font-size:10px;color:#f0cf9a;border:1px solid #5a4324;border-radius:4px;padding:1px 6px}
+  details.st>summary:focus-visible{outline:2px solid var(--ok);outline-offset:-2px}
+  .callrow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);text-decoration:none;color:var(--text)}
+  .callrow .nm{font-size:13px;min-width:0}
+  .callrow .ph{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:13.5px;color:#cfe7e0;white-space:nowrap}
+  .callrow .ic{flex:0 0 auto;width:26px;height:26px;border-radius:7px;background:#21333a;display:flex;align-items:center;justify-content:center;font-size:13px}
+
+  /* Featured */
+  .feat{display:flex;gap:16px;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .feat .magbox{flex:0 0 auto;width:96px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0d1316;font-family:"IBM Plex Mono",monospace}
+  .feat .magbox .n{font-size:34px;font-weight:600;line-height:1}
+  .feat .magbox .l{font-size:10px;letter-spacing:1px;margin-top:4px;opacity:.8}
+  .feat .info{min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .feat .place{font-size:18px;font-weight:600;margin:0 0 2px}
+  .feat .raw{font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin-bottom:9px}
+  .feat .meta{display:flex;flex-wrap:wrap;gap:5px 18px;font-size:13px;color:var(--muted)}
+  .feat .meta b{color:var(--text);font-weight:600}
+  .tsu{display:inline-block;margin-top:9px;font-size:12px;font-family:"IBM Plex Mono",monospace;padding:3px 9px;border-radius:5px}
+  .tsu.no{background:#16241f;color:#7fc9b6;border:1px solid #214a40}
+  .tsu.si{background:#2a1816;color:#f0a08f;border:1px solid #5a2b24}
+  .aft{display:flex;gap:10px;margin-top:10px}
+  .aft .box{flex:1;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;text-align:center}
+  .aft .box .v{font-family:"IBM Plex Mono",monospace;font-size:24px;font-weight:600;color:var(--m-amber)}
+  .aft .box .k{font-size:11px;color:var(--muted);letter-spacing:.3px;margin-top:1px}
+
+  #map{height:340px;border-radius:12px;border:1px solid var(--line);margin-bottom:6px;background:var(--ink2)}
+  .leaflet-container{font-family:"IBM Plex Mono",monospace}
+  .maplegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-bottom:8px}
+  .maplegend span{display:inline-flex;align-items:center;gap:5px}
+  .maplegend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .platekey i{width:16px;height:0;border-top:2px dashed #c98a4f;border-radius:0}
+  .starkey i{width:12px;height:12px;border-radius:0;background:none;color:#fff;font-size:12px;line-height:1;border:0}
+
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 12px}
+  .filters .lab{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--faint)}
+  .chip{background:var(--ink2);border:1px solid var(--line);color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:12.5px;padding:6px 11px;border-radius:20px;cursor:pointer}
+  .chip[aria-pressed="true"]{background:#21333a;border-color:#3a525c;color:var(--text)}
+  .chip:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+
+  ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:13px;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+  .row.main{border-color:#5a4324;background:#1f1c14}
+  .row .mag{flex:0 0 auto;width:50px;height:50px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:600;color:#0d1316}
+  .row .body{min-width:0;flex:1}
+  .row .ttl{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .ttl .tag{font-family:"IBM Plex Mono",monospace;font-size:10px;color:#f0cf9a;border:1px solid #5a4324;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+  .row .det{font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin-top:2px}
+  .row .when{flex:0 0 auto;text-align:right;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--faint);white-space:nowrap}
+  .empty{color:var(--muted);font-size:13.5px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+
+  .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 15px}
+  .card h3{margin:0 0 7px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .card h3 .k{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--m-amber);border:1px solid #4a3a22;border-radius:4px;padding:1px 6px}
+  .card ul{margin:0;padding-left:17px;font-size:13px;color:#cdd9dc}
+  .card li{margin:4px 0}
+  .card.flag{border-left:3px solid var(--m-red)}
+  .card.flag h3 .k{color:#e88;border-color:#5a2b24}
+
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+  .links a{display:block;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;color:var(--text)}
+  .links a .h{font-weight:600;font-size:14px}
+  .links a .d{font-size:12px;color:var(--muted);margin-top:2px}
+  .verify{background:#1a2228;border:1px solid var(--line);border-left:3px solid var(--m-mid);border-radius:8px;padding:12px 14px;font-size:13px;margin-bottom:12px;color:#cdd9dc}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .btn{background:var(--ink2);border:1px solid var(--line);color:var(--text);font-size:13px;padding:9px 14px;border-radius:9px;cursor:pointer;font-family:inherit}
+  .btn:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+  #installBtn{display:none}
+
+  footer{border-top:1px solid var(--line);margin-top:34px;padding:18px;color:var(--faint);font-size:12px;text-align:center}
+  footer a{color:var(--muted)}
+  .err{background:#241716;border:1px solid #4a2a24;color:#f0a08f;border-radius:8px;padding:11px 14px;font-size:13px;margin:10px 0;display:none}
+
+  @media (max-width:560px){
+    .feat .magbox{width:78px}
+    .feat .magbox .n{font-size:28px}
+    .feat .place{font-size:16px}
+    .row .when{display:none}
+    .sos-main .num{font-size:38px}
+  }
+  @media (prefers-reduced-motion:reduce){ .pulse{animation:none} }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-row">
+    <div class="brand">
+      <div class="pulse" title="En vivo"></div>
+      <div>
+        <h1>Sismos Venezuela · Monitor en vivo</h1>
+        <div class="sub">FUENTE OFICIAL: USGS · ACTUALIZA CADA 60 s</div>
+      </div>
+    </div>
+    <div class="updated">actualizado<br><b id="ts">—</b></div>
+  </div>
+  <canvas id="trace" width="980" height="34" aria-hidden="true"></canvas>
+  <div class="offline">Sin conexión — mostrando guías, números y últimos datos cargados. Los sismos no se actualizan offline.</div>
+</header>
+
+<div class="wrap">
+  <div class="disc">
+    <span class="big">Esto informa. No predice.</span>
+    Mostramos <b>únicamente sismos ya ocurridos y confirmados por el USGS</b>. Nadie —ninguna agencia, app ni IA— puede predecir el lugar, la hora ni la magnitud del próximo sismo. Desconfía de quien diga "le toca a tal estado": eso es desinformación.
+  </div>
+
+  <!-- EMERGENCIAS primero: si estás en peligro, llama. -->
+  <div class="eyebrow">Emergencias <span class="ln"></span></div>
+  <a class="sos-main" href="tel:171">
+    <div class="num">171</div>
+    <div class="lbl">Emergencia nacional<small>Bomberos · ambulancia · policía · rescate</small></div>
+    <div class="call">Llamar ahora</div>
+  </a>
+  <div class="nums">
+    <a href="tel:911"><span class="n">911</span><span class="t">Movistar</span></a>
+    <a href="tel:*1"><span class="n">*1</span><span class="t">Movilnet</span></a>
+    <a href="tel:112"><span class="n">112</span><span class="t">Digitel</span></a>
+    <a href="tel:08007248451"><span class="n">0800-PCIVIL1</span><span class="t">Protección Civil</span></a>
+    <a href="tel:02125782516"><span class="n">0212-578.25.16</span><span class="t">Cruz Roja Venezolana</span></a>
+    <a href="tel:08008362567"><span class="n">0800-836.25.67</span><span class="t">FUNVISIS (info sísmica)</span></a>
+  </div>
+  <p class="note-help">¿Por qué esta página no tiene un botón de "Necesito ayuda" que envíe un reporte? Porque un formulario sin rescatistas detrás no salva a nadie y te haría perder tiempo. Si necesitas auxilio, <b>llama al 171</b>. Para ubicar o reportar familiares, usa el servicio de la Cruz Roja Internacional más abajo.</p>
+
+  <div class="dir">
+    <div class="vnote">Directorio por estado — toca para abrir y llamar. El 171 / 911 son válidos en todo el país; estos contactos regionales provienen de listas compartidas por la comunidad: ante la duda, usa el 171.</div>
+
+    <details class="st"><summary><span class="zone">EPICENTRO</span> Yaracuy <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:02548038742"><span class="ic">🛡</span><span class="nm">Protección Civil Yaracuy</span><span class="ph">0254-803-8742</span></a>
+      <a class="callrow" href="tel:02548037629"><span class="ic">🛡</span><span class="nm">Protección Civil Yaracuy (alt.)</span><span class="ph">0254-803-7629</span></a>
+      <a class="callrow" href="tel:02542324663"><span class="ic">🚒</span><span class="nm">Bomberos San Felipe</span><span class="ph">0254-232-4663</span></a>
+    </details>
+
+    <details class="st"><summary><span class="zone">EPICENTRO</span> Falcón <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:02682524449"><span class="ic">🛡</span><span class="nm">Protección Civil Falcón</span><span class="ph">0268-252-4449</span></a>
+      <a class="callrow" href="tel:911"><span class="ic">🚨</span><span class="nm">Emergencias</span><span class="ph">911</span></a>
+      <a class="callrow" href="tel:171"><span class="ic">🛡</span><span class="nm">Protección Civil Nacional</span><span class="ph">171</span></a>
+    </details>
+
+    <details class="st"><summary>Carabobo (Valencia) <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:911"><span class="ic">🚨</span><span class="nm">Emergencias</span><span class="ph">911</span></a>
+      <a class="callrow" href="tel:02418592854"><span class="ic">🛡</span><span class="nm">Protección Civil Carabobo</span><span class="ph">0241-859-2854</span></a>
+      <a class="callrow" href="tel:02418578380"><span class="ic">🚒</span><span class="nm">Cuerpo de Bomberos de Valencia</span><span class="ph">0241-857-8380</span></a>
+      <a class="callrow" href="tel:04129693626"><span class="ic">🚒</span><span class="nm">Bomberos Aeronáuticos</span><span class="ph">0412-969-3626</span></a>
+    </details>
+
+    <details class="st"><summary>Aragua <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:02432472484"><span class="ic">🛡</span><span class="nm">Protección Civil</span><span class="ph">0243-247-2484</span></a>
+      <a class="callrow" href="tel:02432474940"><span class="ic">🛡</span><span class="nm">Protección Civil (alterno)</span><span class="ph">0243-247-4940</span></a>
+      <a class="callrow" href="tel:02432359789"><span class="ic">🚒</span><span class="nm">Bomberos</span><span class="ph">0243-235-9789</span></a>
+      <a class="callrow" href="tel:08002628526"><span class="ic">🚑</span><span class="nm">Ambulancias</span><span class="ph">0800-262-8526</span></a>
+    </details>
+
+    <details class="st"><summary>La Guaira <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:04242075335"><span class="ic">🛡</span><span class="nm">Protección Civil</span><span class="ph">0424-207-5335</span></a>
+      <a class="callrow" href="tel:02126149700"><span class="ic">🛡</span><span class="nm">Protección Civil Municipal Vargas</span><span class="ph">0212-614-9700</span></a>
+      <a class="callrow" href="tel:02123322165"><span class="ic">🚒</span><span class="nm">Bomberos</span><span class="ph">0212-332-2165</span></a>
+      <a class="callrow" href="tel:04129994426"><span class="ic">💬</span><span class="nm">Seguridad y Denuncias (WhatsApp)</span><span class="ph">0412-999-4426</span></a>
+    </details>
+
+    <details class="st"><summary>Caracas / Distrito Capital <span class="chev">›</span></summary>
+      <a class="callrow" href="tel:02125454545"><span class="ic">🚒</span><span class="nm">Bomberos Distrito Capital</span><span class="ph">0212-545-4545</span></a>
+      <a class="callrow" href="tel:02125420243"><span class="ic">🚒</span><span class="nm">Bomberos Distrito Capital (alt.)</span><span class="ph">0212-542-0243</span></a>
+      <a class="callrow" href="tel:02122426299"><span class="ic">🚒</span><span class="nm">Bomberos La Urbina</span><span class="ph">0212-242-6299</span></a>
+      <a class="callrow" href="tel:04142312596"><span class="ic">🛡</span><span class="nm">Protección Civil Macaracuay + ambulancia</span><span class="ph">0414-231-2596</span></a>
+      <a class="callrow" href="tel:04242241801"><span class="ic">🛡</span><span class="nm">Protección Civil Sucre</span><span class="ph">0424-224-1801</span></a>
+      <a class="callrow" href="tel:04241689932"><span class="ic">🚑</span><span class="nm">Servicio URI Sucre</span><span class="ph">0424-168-9932</span></a>
+      <a class="callrow" href="tel:04122632962"><span class="ic">👮</span><span class="nm">Polisucre Directo</span><span class="ph">0412-263-2962</span></a>
+      <a class="callrow" href="tel:02125020115"><span class="ic">⚡</span><span class="nm">Emergencias Corpoelec</span><span class="ph">0212-502-0115</span></a>
+    </details>
+  </div>
+
+  <div id="err" class="err"></div>
+
+  <div class="eyebrow">Evento más fuerte (últimos 30 días) <span class="ln"></span></div>
+  <div id="featured"></div>
+
+  <div class="eyebrow">Mapa · epicentros, réplicas y límite de placas <span class="ln"></span></div>
+  <div class="maplegend">
+    <span class="starkey"><i>★</i> epicentro principal</span>
+    <span><i style="background:var(--m-red)"></i>7+</span>
+    <span><i style="background:var(--m-burnt)"></i>6–7</span>
+    <span><i style="background:var(--m-amber)"></i>5–6</span>
+    <span><i style="background:var(--m-gold)"></i>4–5</span>
+    <span><i style="background:var(--m-mid)"></i>3–4</span>
+    <span><i style="background:var(--m-lo)"></i>&lt;3</span>
+    <span class="platekey"><i></i>límite Caribe–Suramérica</span>
+  </div>
+  <div id="map"></div>
+
+  <div class="eyebrow">Actividad reciente <span class="ln"></span></div>
+  <div class="filters">
+    <span class="lab">Magnitud</span>
+    <button class="chip" data-mag="2.5" aria-pressed="true">2.5+</button>
+    <button class="chip" data-mag="4" aria-pressed="false">4.5+</button>
+    <button class="chip" data-mag="0" aria-pressed="false">Todos</button>
+    <span class="lab" style="margin-left:8px">Periodo</span>
+    <button class="chip" data-days="2" aria-pressed="true">48 h</button>
+    <button class="chip" data-days="7" aria-pressed="false">7 días</button>
+    <button class="chip" data-days="30" aria-pressed="false">30 días</button>
+    <button class="chip" id="aftToggle" aria-pressed="false" style="margin-left:8px">Solo réplicas del evento principal</button>
+  </div>
+  <ul id="list" class="list"></ul>
+
+  <div class="eyebrow">Qué hacer — guía de preparación <span class="ln"></span></div>
+  <div class="guide">
+    <div class="card"><h3><span class="k">ANTES</span> Prepárate</h3><ul>
+      <li>Identifica zonas seguras: bajo mesas firmes, lejos de ventanas y objetos altos.</li>
+      <li>Asegura repisas, espejos y TV a la pared.</li>
+      <li>Ten lista: agua, linterna, radio, medicinas y documentos en una bolsa.</li>
+      <li>Acuerda un punto de encuentro familiar.</li>
+    </ul></div>
+    <div class="card"><h3><span class="k">DURANTE</span> Agáchate</h3><ul>
+      <li><b>Agáchate, cúbrete y agárrate.</b> No corras hacia la calle durante el temblor.</li>
+      <li>Si estás dentro, quédate dentro; aléjate de vidrios.</li>
+      <li>Si estás afuera, ve a un espacio abierto lejos de cables y fachadas.</li>
+      <li>En vehículo, detente en lugar despejado y espera.</li>
+    </ul></div>
+    <div class="card"><h3><span class="k">DESPUÉS</span> Revisa</h3><ul>
+      <li>Revisa heridas y a quienes te rodean antes de moverte.</li>
+      <li>Cierra el gas y revisa fugas; no enciendas fósforos si hueles gas.</li>
+      <li>Usa mensajes de texto, no llamadas, para no saturar la red.</li>
+      <li>Aléjate de estructuras dañadas.</li>
+    </ul></div>
+    <div class="card"><h3><span class="k">RÉPLICAS</span> Son normales</h3><ul>
+      <li>Tras un sismo fuerte habrá réplicas, casi todas menores, durante días o semanas.</li>
+      <li>Se concentran cerca de la zona que se rompió, no "saltan" a otro estado.</li>
+      <li>Una estructura ya dañada puede colapsar con una réplica: no entres a edificios afectados.</li>
+      <li>Mantén la mochila lista y revisa que no haya objetos a punto de caer.</li>
+    </ul></div>
+    <div class="card"><h3><span class="k">LITORAL</span> Tsunami</h3><ul>
+      <li>En la costa, si el sismo es muy fuerte o el mar se retira de golpe, <b>aléjate hacia terreno alto</b> sin esperar aviso.</li>
+      <li>Sigue solo avisos oficiales. Esta página marca la bandera oficial de tsunami por evento.</li>
+    </ul></div>
+    <div class="card flag"><h3><span class="k">OJO</span> Info falsa</h3><ul>
+      <li>"Próximo sismo en [estado] a tal hora" → falso, nadie predice eso.</li>
+      <li>Mapas de colores = dónde se <i>sintió</i>, no dónde temblará.</li>
+      <li>Cifras de ayuda ("X toneladas", "X paramédicos") sin fuente oficial → verifica antes de creer.</li>
+      <li>Verifica magnitud y hora en la fuente oficial antes de compartir.</li>
+    </ul></div>
+  </div>
+
+  <div class="eyebrow" id="newsHead" style="display:none">Declaraciones oficiales · verificadas <span class="ln"></span></div>
+  <div id="news" class="links"></div>
+
+  <div class="eyebrow">Canales oficiales · verificar y ayudar <span class="ln"></span></div>
+  <div class="verify">
+    <b>Antes de compartir cualquier noticia</b>, contrástala aquí. Las cifras de daños, víctimas y ayuda internacional cambian cada hora y circulan muchos datos falsos. Esta página no publica cifras sin fuente.
+  </div>
+  <div class="links">
+    <a href="https://earthquake.usgs.gov" target="_blank" rel="noopener"><span class="h">USGS</span><span class="d">Magnitud, profundidad y hora oficial de cada sismo</span></a>
+    <a href="http://www.funvisis.gob.ve" target="_blank" rel="noopener"><span class="h">FUNVISIS</span><span class="d">Fundación venezolana de investigaciones sismológicas</span></a>
+    <a href="https://familylinks.icrc.org" target="_blank" rel="noopener"><span class="h">Reencuentro familiar — CICR</span><span class="d">Buscar o reportar familiares (Cruz Roja Internacional)</span></a>
+    <a href="https://www.cruzrojavenezolana.org" target="_blank" rel="noopener"><span class="h">Cruz Roja Venezolana</span><span class="d">Ayuda humanitaria y donaciones verificadas</span></a>
+    <a href="https://www.tsunami.gov" target="_blank" rel="noopener"><span class="h">Avisos de tsunami</span><span class="d">Centro de alertas de EE. UU. (Caribe)</span></a>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="shareBtn">Compartir esta página</button>
+    <button class="btn" id="dataBtn" aria-pressed="false">Modo bajo consumo de datos</button>
+    <button class="btn" id="installBtn">Instalar app (offline)</button>
+  </div>
+</div>
+
+<footer>
+  Agregador ciudadano · datos de la <a href="https://earthquake.usgs.gov" target="_blank" rel="noopener">U.S. Geological Survey</a> (FDSN), en vivo.
+  <b>No es una fuente oficial del Estado: verifica toda información con las autoridades.</b>
+  Horas en hora de Venezuela (VET, UTC−4). Funciona sin conexión una vez instalada.
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function(){
+  "use strict";
+
+  var BOX={minlat:0.5,maxlat:16,minlon:-74,maxlon:-58};
+  var AFTERSHOCK_RADIUS_KM=250; // radio para considerar un evento réplica del principal
+
+  var CITIES=[
+    ["Caracas",10.4806,-66.9036],["Maracaibo",10.6545,-71.6440],["Valencia",10.1620,-68.0077],
+    ["Barquisimeto",10.0647,-69.3570],["Maracay",10.2469,-67.5958],["San Felipe",10.3402,-68.7425],
+    ["Yumare",10.6178,-68.6939],["Coro",11.4045,-69.6734],["Puerto Cabello",10.4731,-68.0125],
+    ["La Guaira",10.6010,-66.9340],["Mérida",8.5897,-71.1561],["Valera",9.3185,-70.6036],
+    ["San Cristóbal",7.7669,-72.2250],["Barinas",8.6231,-70.2073],["Guanare",9.0417,-69.7480],
+    ["Acarigua",9.5597,-69.2010],["Cumaná",10.4536,-64.1814],["Barcelona",10.1340,-64.6963],
+    ["Puerto La Cruz",10.2130,-64.6333],["Maturín",9.7457,-63.1832],["Ciudad Bolívar",8.1222,-63.5497],
+    ["Ciudad Guayana",8.3533,-62.6528],["Punto Fijo",11.6927,-70.1996],["El Tigre",8.8861,-64.2575]
+  ];
+
+  var state={minmag:2.5,days:2,onlyAft:false,lowData:false,data:[],main:null};
+  var map,markerLayer,mainMarker,plateLoaded=false;
+
+  function cssv(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+  function colorFor(m){
+    if(m>=7)return cssv('--m-red');if(m>=6)return cssv('--m-burnt');if(m>=5)return cssv('--m-amber');
+    if(m>=4)return cssv('--m-gold');if(m>=3)return cssv('--m-mid');return cssv('--m-lo');
+  }
+  function haversine(la1,lo1,la2,lo2){
+    var R=6371,r=Math.PI/180,dLa=(la2-la1)*r,dLo=(lo2-lo1)*r;
+    var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dLo/2)*Math.sin(dLo/2);
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+  function bearing(la1,lo1,la2,lo2){
+    var r=Math.PI/180;
+    var y=Math.sin((lo2-lo1)*r)*Math.cos(la2*r);
+    var x=Math.cos(la1*r)*Math.sin(la2*r)-Math.sin(la1*r)*Math.cos(la2*r)*Math.cos((lo2-lo1)*r);
+    var b=(Math.atan2(y,x)/r+360)%360;
+    return ["N","NE","E","SE","S","SO","O","NO"][Math.round(b/45)%8];
+  }
+  function nearest(lat,lon){
+    var best=null,bd=1e9;
+    for(var i=0;i<CITIES.length;i++){var d=haversine(lat,lon,CITIES[i][1],CITIES[i][2]);if(d<bd){bd=d;best=CITIES[i];}}
+    return {name:best[0],km:Math.round(bd),dir:bearing(best[1],best[2],lat,lon)};
+  }
+  var fmtTime=new Intl.DateTimeFormat('es-VE',{timeZone:'America/Caracas',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+  function localTime(ms){return fmtTime.format(new Date(ms)).replace('.','');}
+  function ago(ms){var s=(Date.now()-ms)/1000;
+    if(s<90)return "hace "+Math.max(1,Math.round(s/60))+" min";
+    if(s<5400)return "hace "+Math.round(s/60)+" min";
+    if(s<172800)return "hace "+Math.round(s/3600)+" h";
+    return "hace "+Math.round(s/86400)+" d";}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  function buildUrl(){
+    var start=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+    return "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&orderby=time"+
+      "&starttime="+start+"&minlatitude="+BOX.minlat+"&maxlatitude="+BOX.maxlat+
+      "&minlongitude="+BOX.minlon+"&maxlongitude="+BOX.maxlon+"&minmagnitude=1";
+  }
+  function setUpdated(){
+    var f=new Intl.DateTimeFormat('es-VE',{timeZone:'America/Caracas',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+    document.getElementById('ts').textContent=f.format(new Date())+" VET";
+  }
+
+  function load(){
+    fetch(buildUrl(),{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+      .then(function(j){
+        document.getElementById('err').style.display='none';
+        state.data=(j.features||[]).map(function(f){var c=f.geometry.coordinates;
+          return {id:f.id,mag:f.properties.mag,place:f.properties.place||'—',lon:c[0],lat:c[1],depth:c[2],time:f.properties.time,tsunami:f.properties.tsunami};
+        }).filter(function(e){return typeof e.mag==='number';});
+        state.main=state.data.length?state.data.reduce(function(a,b){return b.mag>a.mag?b:a;}):null;
+        setUpdated();render();
+      })
+      .catch(function(e){
+        var el=document.getElementById('err');el.style.display='block';
+        el.textContent='No se pudo actualizar desde el USGS ('+e.message+'). Reintentando en 60 s. Se muestran los últimos datos cargados.';
+      });
+  }
+
+  function isAftershock(e){
+    if(!state.main||e.id===state.main.id)return false;
+    if(e.time<state.main.time)return false;
+    return haversine(e.lat,e.lon,state.main.lat,state.main.lon)<=AFTERSHOCK_RADIUS_KM;
+  }
+  function aftershocks(){return state.data.filter(isAftershock);}
+
+  function filtered(){
+    var cut=Date.now()-state.days*86400000;
+    return state.data.filter(function(e){
+      if(e.time<cut)return false;
+      if(state.onlyAft)return isAftershock(e);
+      return e.mag>=state.minmag;
+    });
+  }
+
+  function magbox(m,big){
+    var col=colorFor(m);
+    return '<div class="'+(big?'magbox':'mag')+'" style="background:'+col+'">'+
+      (big?'<span class="n">'+m.toFixed(1)+'</span><span class="l">MAGNITUD</span>':m.toFixed(1))+'</div>';
+  }
+
+  function renderFeatured(){
+    var el=document.getElementById('featured');
+    if(!state.main){el.innerHTML='<div class="empty">Cargando datos del USGS…</div>';return;}
+    var top=state.main,n=nearest(top.lat,top.lon);
+    var aft=aftershocks();
+    var aft24=aft.filter(function(e){return e.time>=Date.now()-86400000;}).length;
+    var tcl=top.tsunami?'si':'no';
+    var ttx=top.tsunami?'Bandera de tsunami: ACTIVA (sigue avisos oficiales)':'Bandera oficial de tsunami: ninguna';
+    el.innerHTML='<div class="feat">'+magbox(top.mag,true)+
+      '<div class="info">'+
+        '<p class="place">A '+n.km+' km al '+n.dir+' de '+n.name+'</p>'+
+        '<div class="raw">'+esc(top.place)+'</div>'+
+        '<div class="meta">'+
+          '<span><b>'+localTime(top.time)+'</b> VET · '+ago(top.time)+'</span>'+
+          '<span>Profundidad <b>'+Math.round(top.depth)+' km</b></span>'+
+          '<span>'+(top.depth<35?'Corteza somera':'Profundidad media')+'</span>'+
+        '</div>'+
+        '<span class="tsu '+tcl+'">'+ttx+'</span>'+
+      '</div></div>'+
+      '<div class="aft">'+
+        '<div class="box"><div class="v">'+aft.length+'</div><div class="k">réplicas desde el evento principal</div></div>'+
+        '<div class="box"><div class="v">'+aft24+'</div><div class="k">réplicas en las últimas 24 h</div></div>'+
+      '</div>';
+  }
+
+  function renderList(){
+    var ul=document.getElementById('list'),items=filtered();
+    if(!items.length){ul.innerHTML='<li class="empty">'+(state.onlyAft?'Sin réplicas registradas en este rango.':'Sin sismos en este rango. Es una buena señal.')+'</li>';return;}
+    ul.innerHTML=items.map(function(e){
+      var n=nearest(e.lat,e.lon),isMain=state.main&&e.id===state.main.id;
+      return '<li class="row'+(isMain?' main':'')+'">'+magbox(e.mag,false)+
+        '<div class="body">'+
+          '<div class="ttl">A '+n.km+' km al '+n.dir+' de '+n.name+(isMain?'<span class="tag">EVENTO PRINCIPAL</span>':'')+'</div>'+
+          '<div class="det">prof '+Math.round(e.depth)+' km · '+localTime(e.time)+' VET'+(e.tsunami?' · ⚠ tsunami':'')+'</div>'+
+        '</div>'+
+        '<div class="when">'+ago(e.time)+'</div></li>';
+    }).join('');
+  }
+
+  function ensureMap(){
+    if(map)return;
+    map=L.map('map',{scrollWheelZoom:false,attributionControl:true}).setView([10.2,-67.5],6);
+    if(!state.lowData) addTiles();
+    markerLayer=L.layerGroup().addTo(map);
+  }
+  var tileLayer=null;
+  function addTiles(){
+    if(tileLayer)return;
+    tileLayer=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+      {attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:11}).addTo(map);
+    if(!plateLoaded){
+      plateLoaded=true;
+      fetch('https://cdn.jsdelivr.net/gh/fraxen/tectonicplates@master/GeoJSON/PB2002_boundaries.json')
+        .then(function(r){return r.json();})
+        .then(function(g){L.geoJSON(g,{style:{color:'#c98a4f',weight:1.6,opacity:.75,dashArray:'5,5'}}).addTo(map);})
+        .catch(function(){});
+    }
+  }
+  function removeTiles(){ if(tileLayer){map.removeLayer(tileLayer);tileLayer=null;} }
+
+  function renderMap(){
+    if(typeof L==='undefined'){var mEl=document.getElementById('map');if(mEl)mEl.style.display='none';return;}
+    ensureMap();
+    markerLayer.clearLayers();
+    state.data.forEach(function(e){
+      var isMain=state.main&&e.id===state.main.id,n=nearest(e.lat,e.lon);
+      var pop='<b>M '+e.mag.toFixed(1)+'</b>'+(isMain?' · EVENTO PRINCIPAL':'')+'<br>'+n.km+' km al '+n.dir+' de '+n.name+'<br>prof '+Math.round(e.depth)+' km<br>'+localTime(e.time)+' VET';
+      if(isMain){
+        var star=L.marker([e.lat,e.lon],{icon:L.divIcon({className:'',html:'<div style="font-size:26px;color:#fff;text-shadow:0 0 4px #000;transform:translate(-50%,-60%)">★</div>',iconSize:[0,0]})});
+        star.bindPopup(pop);markerLayer.addLayer(star);
+      }else{
+        var mk=L.circleMarker([e.lat,e.lon],{radius:Math.max(4,(e.mag-1)*2.6),color:'#0b1114',weight:1,fillColor:colorFor(e.mag),fillOpacity:.85});
+        mk.bindPopup(pop);markerLayer.addLayer(mk);
+      }
+    });
+  }
+
+  function render(){renderFeatured();renderList();renderMap();}
+
+  // Filtros
+  document.querySelectorAll('.chip[data-mag],.chip[data-days]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var grp=btn.hasAttribute('data-mag')?'data-mag':'data-days';
+      document.querySelectorAll('.chip['+grp+']').forEach(function(b){b.setAttribute('aria-pressed','false');});
+      btn.setAttribute('aria-pressed','true');
+      if(grp==='data-mag'){state.minmag=parseFloat(btn.getAttribute('data-mag'));state.onlyAft=false;document.getElementById('aftToggle').setAttribute('aria-pressed','false');}
+      else state.days=parseInt(btn.getAttribute('data-days'),10);
+      renderList();renderFeatured();
+    });
+  });
+  document.getElementById('aftToggle').addEventListener('click',function(){
+    state.onlyAft=!state.onlyAft;this.setAttribute('aria-pressed',state.onlyAft?'true':'false');renderList();
+  });
+
+  // Modo bajo consumo
+  document.getElementById('dataBtn').addEventListener('click',function(){
+    state.lowData=!state.lowData;this.setAttribute('aria-pressed',state.lowData?'true':'false');
+    this.textContent=state.lowData?'Mapa con imágenes (más datos)':'Modo bajo consumo de datos';
+    if(map){state.lowData?removeTiles():addTiles();}
+  });
+
+  // Compartir
+  document.getElementById('shareBtn').addEventListener('click',function(){
+    var d={title:'Sismos Venezuela — Monitor en vivo',text:'Datos oficiales del USGS, qué hacer y números de emergencia. Informa, no predice.',url:location.href};
+    if(navigator.share){navigator.share(d).catch(function(){});}
+    else if(navigator.clipboard){navigator.clipboard.writeText(location.href);this.textContent='Enlace copiado ✓';var b=this;setTimeout(function(){b.textContent='Compartir esta página';},2000);}
+  });
+
+  // Offline / online
+  function netState(){document.body.classList.toggle('is-offline',!navigator.onLine);}
+  window.addEventListener('online',netState);window.addEventListener('offline',netState);netState();
+
+  // PWA install
+  var deferred=null;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;document.getElementById('installBtn').style.display='inline-block';});
+  document.getElementById('installBtn').addEventListener('click',function(){if(deferred){deferred.prompt();deferred=null;this.style.display='none';}});
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+
+  // Firma sismógrafo
+  (function trace(){
+    var c=document.getElementById('trace'),x=c.getContext('2d');
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches){x.strokeStyle='#26343b';x.beginPath();x.moveTo(0,17);x.lineTo(c.width,17);x.stroke();return;}
+    var t=0,buf=new Array(c.width).fill(17);
+    function frame(){t+=1;var v=17+Math.sin(t*0.05)*1.4+(Math.random()-0.5)*1.2;if(t%140<3)v+=(Math.random()-0.5)*16;buf.push(v);buf.shift();
+      x.clearRect(0,0,c.width,c.height);x.strokeStyle='#1e2c32';x.lineWidth=1;x.beginPath();x.moveTo(0,17);x.lineTo(c.width,17);x.stroke();
+      x.strokeStyle='#4faf9f';x.lineWidth=1.4;x.beginPath();for(var i=0;i<buf.length;i++){i?x.lineTo(i,buf[i]):x.moveTo(i,buf[i]);}x.stroke();requestAnimationFrame(frame);}
+    frame();
+  })();
+
+  // Declaraciones verificadas (las publica el editor en /dashboard).
+  // Si el backend no está configurado, la sección simplemente no aparece.
+  function loadNews(){
+    fetch('/api/news',{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d||!d.items||!d.items.length)return;
+        var box=document.getElementById('news');
+        box.innerHTML=d.items.filter(function(it){return /^https?:\/\//i.test(it.url||'');}).map(function(it){
+          var meta=[it.date,it.note].filter(Boolean).join(' · ');
+          return '<a href="'+esc(it.url)+'" target="_blank" rel="noopener"><span class="h">'+esc(it.title)+'</span>'+
+            '<span class="d">'+(meta?esc(meta)+' · ':'')+'Ver fuente →</span></a>';
+        }).join('');
+        if(box.children.length)document.getElementById('newsHead').style.display='';
+      }).catch(function(){});
+  }
+
+  load();setInterval(load,60000);loadNews();
+})();
+</script>
+</body>
+</html>

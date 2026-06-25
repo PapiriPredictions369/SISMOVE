@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel del editor · Sismos Venezuela</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e1518">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#0e1518;--ink2:#141e23;--panel:#18242a;--line:#26343b;--text:#e7eef0;--muted:#8ba1a9;--faint:#5e757d;--ok:#4faf9f;--red:#c23a2e}
+  *{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--text);font-family:"IBM Plex Sans",system-ui,sans-serif;line-height:1.5}
+  .wrap{max-width:680px;margin:0 auto;padding:22px 18px 60px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.5px;color:var(--muted);margin-bottom:20px}
+  a{color:#8fd0c2}
+  label{display:block;font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace;letter-spacing:.5px;text-transform:uppercase;margin:12px 0 5px}
+  input,textarea{width:100%;background:var(--ink2);border:1px solid var(--line);border-radius:9px;color:var(--text);font:inherit;font-size:14px;padding:10px 12px}
+  input:focus,textarea:focus{outline:2px solid var(--ok);outline-offset:1px;border-color:var(--ok)}
+  textarea{min-height:64px;resize:vertical}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 17px;margin-bottom:16px}
+  .btn{background:var(--ok);color:#08130f;border:0;border-radius:9px;font:inherit;font-weight:600;font-size:14px;padding:11px 16px;cursor:pointer}
+  .btn.ghost{background:var(--ink2);color:var(--text);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:#e89086;border:1px solid #5a2b24;padding:6px 10px;font-size:12px}
+  .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .msg{font-size:13px;border-radius:8px;padding:9px 12px;margin-top:10px;display:none}
+  .msg.err{display:block;background:#241716;border:1px solid #4a2a24;color:#f0a08f}
+  .msg.ok{display:block;background:#16241f;border:1px solid #214a40;color:#7fc9b6}
+  .item{background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px}
+  .item .t{font-weight:600;font-size:14px}
+  .item .m{font-size:12px;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin:3px 0 7px;word-break:break-all}
+  .hide{display:none}
+  .note{font-size:12.5px;color:var(--muted);border-left:2px solid var(--line);padding-left:11px;margin:14px 0}
+  .warn{background:#1a2228;border:1px solid var(--line);border-left:3px solid #d98a3d;border-radius:8px;padding:11px 13px;font-size:13px;margin-bottom:18px;color:#cdd9dc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Panel del editor</h1>
+  <div class="sub">SISMOS VENEZUELA · PUBLICAR DECLARACIONES VERIFICADAS</div>
+
+  <div class="warn">Regla de la casa: cada publicación <b>debe enlazar a su fuente oficial</b>. Nada de cifras de víctimas sin conteo oficial. Lo que escribas aquí aparece en la página principal para todos los visitantes.</div>
+
+  <!-- Login -->
+  <div class="card" id="login">
+    <label for="pw">Contraseña del editor</label>
+    <div class="row">
+      <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" style="flex:1;min-width:180px">
+      <button class="btn" id="enter">Entrar</button>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+    <div class="note">La contraseña se valida en el servidor (Cloudflare), no en esta página. Si aún no configuraste el backend, primero sigue los pasos del README.</div>
+  </div>
+
+  <!-- Editor -->
+  <div id="editor" class="hide">
+    <div class="card">
+      <label for="title">Titular</label>
+      <input id="title" maxlength="240" placeholder="Ej: EE.UU. activa equipo de búsqueda y rescate para Venezuela">
+      <label for="url">Fuente (enlace oficial, http/https)</label>
+      <input id="url" inputmode="url" placeholder="https://...">
+      <div class="row">
+        <div style="flex:1;min-width:140px"><label for="date">Fecha</label><input id="date" type="date"></div>
+      </div>
+      <label for="note">Nota corta (opcional)</label>
+      <textarea id="note" maxlength="280" placeholder="Una línea de contexto. Sin cifras sin fuente."></textarea>
+      <div class="row" style="margin-top:13px">
+        <button class="btn" id="publish">Publicar</button>
+        <button class="btn ghost" id="logout">Salir</button>
+        <a href="/" style="margin-left:auto;font-size:13px">Ver página pública →</a>
+      </div>
+      <div class="msg" id="formMsg"></div>
+    </div>
+
+    <label>Publicado</label>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var pass="";
+  var $=function(id){return document.getElementById(id);};
+  function show(el,t,ok){el.className="msg "+(ok?"ok":"err");el.textContent=t;}
+  function hide(el){el.className="msg";el.textContent="";}
+
+  function api(method,body){
+    var opt={method:method,headers:{}};
+    if(method!=="GET"){opt.headers["content-type"]="application/json";opt.headers["x-editor-pass"]=pass;opt.body=JSON.stringify(body||{});}
+    return fetch("/api/news",opt).then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,data:j};});});
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  function renderList(items){
+    var box=$("list");
+    if(!items||!items.length){box.innerHTML='<div class="note">Aún no hay publicaciones.</div>';return;}
+    box.innerHTML=items.map(function(it){
+      var meta=[it.date,it.note].filter(Boolean).map(esc).join(" · ");
+      return '<div class="item"><div class="t">'+esc(it.title)+'</div>'+
+        '<div class="m">'+(meta?meta+' — ':'')+esc(it.url)+'</div>'+
+        '<button class="btn danger" data-id="'+esc(it.id)+'">Eliminar</button></div>';
+    }).join("");
+    box.querySelectorAll("button[data-id]").forEach(function(b){
+      b.addEventListener("click",function(){
+        if(!confirm("¿Eliminar esta publicación?"))return;
+        api("DELETE",{id:b.getAttribute("data-id")}).then(function(r){if(r.ok)renderList(r.data.items);else alert(r.data.error||"Error");});
+      });
+    });
+  }
+
+  function enter(){
+    pass=$("pw").value;
+    if(!pass){show($("loginMsg"),"Escribe la contraseña.");return;}
+    // Validamos intentando una escritura vacía controlada: usamos GET para datos y una POST de prueba mínima no; mejor: POST inválida solo valida auth.
+    api("POST",{__check:true}).then(function(r){
+      if(r.status===401){show($("loginMsg"),r.data.error||"Contraseña incorrecta.");return;}
+      // 400 (falta titular) significa que la contraseña SÍ es correcta.
+      if(r.status===400||r.ok){
+        $("login").classList.add("hide");$("editor").classList.remove("hide");
+        var d=new Date();$("date").value=d.toISOString().slice(0,10);
+        api("GET").then(function(g){renderList(g.data.items);});
+      }else{show($("loginMsg"),r.data.error||("Error "+r.status));}
+    }).catch(function(){show($("loginMsg"),"No se pudo conectar con el servidor. ¿Configuraste el backend?");});
+  }
+
+  function publish(){
+    hide($("formMsg"));
+    var body={title:$("title").value,url:$("url").value,date:$("date").value,note:$("note").value};
+    if(!body.title.trim()){show($("formMsg"),"Falta el titular.");return;}
+    api("POST",body).then(function(r){
+      if(r.ok){$("title").value="";$("url").value="";$("note").value="";show($("formMsg"),"Publicado ✓",true);renderList(r.data.items);}
+      else show($("formMsg"),r.data.error||("Error "+r.status));
+    }).catch(function(){show($("formMsg"),"No se pudo publicar.");});
+  }
+
+  $("enter").addEventListener("click",enter);
+  $("pw").addEventListener("keydown",function(e){if(e.key==="Enter")enter();});
+  $("publish").addEventListener("click",publish);
+  $("logout").addEventListener("click",function(){pass="";$("editor").classList.add("hide");$("login").classList.remove("hide");$("pw").value="";hide($("loginMsg"));});
+})();
+</script>
+</body>
+</html>
