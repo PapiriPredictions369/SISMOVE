@@ -583,6 +583,14 @@
   }
 
   load();setInterval(load,60000);loadNews();
+
+  // Conteo de visitas: una vez por sesión del navegador.
+  try{
+    if(!sessionStorage.getItem('sv_counted')){
+      sessionStorage.setItem('sv_counted','1');
+      fetch('/api/views',{method:'POST',cache:'no-store'}).catch(function(){});
+    }
+  }catch(e){ fetch('/api/views',{method:'POST',cache:'no-store'}).catch(function(){}); }
 })();
 </script>
 </body>
