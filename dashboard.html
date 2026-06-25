@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panel del editor · Sismos Venezuela</title>
+<title>Panel del editor Â· Sismos Venezuela</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0e1518">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -37,37 +37,37 @@
 <body>
 <div class="wrap">
   <h1>Panel del editor</h1>
-  <div class="sub">SISMOS VENEZUELA · PUBLICAR DECLARACIONES VERIFICADAS</div>
+  <div class="sub">SISMOS VENEZUELA Â· PUBLICAR DECLARACIONES VERIFICADAS</div>
 
-  <div class="warn">Regla de la casa: cada publicación <b>debe enlazar a su fuente oficial</b>. Nada de cifras de víctimas sin conteo oficial. Lo que escribas aquí aparece en la página principal para todos los visitantes.</div>
+  <div class="warn">Regla de la casa: cada publicaciÃ³n <b>debe enlazar a su fuente oficial</b>. Nada de cifras de vÃ­ctimas sin conteo oficial. Lo que escribas aquÃ­ aparece en la pÃ¡gina principal para todos los visitantes.</div>
 
   <!-- Login -->
   <div class="card" id="login">
-    <label for="pw">Contraseña del editor</label>
+    <label for="pw">ContraseÃ±a del editor</label>
     <div class="row">
-      <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" style="flex:1;min-width:180px">
+      <input id="pw" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" autocomplete="current-password" style="flex:1;min-width:180px">
       <button class="btn" id="enter">Entrar</button>
     </div>
     <div class="msg" id="loginMsg"></div>
-    <div class="note">La contraseña se valida en el servidor (Cloudflare), no en esta página. Si aún no configuraste el backend, primero sigue los pasos del README.</div>
+    <div class="note">La contraseÃ±a se valida en el servidor (Cloudflare), no en esta pÃ¡gina. Si aÃºn no configuraste el backend, primero sigue los pasos del README.</div>
   </div>
 
   <!-- Editor -->
   <div id="editor" class="hide">
     <div class="card">
       <label for="title">Titular</label>
-      <input id="title" maxlength="240" placeholder="Ej: EE.UU. activa equipo de búsqueda y rescate para Venezuela">
+      <input id="title" maxlength="240" placeholder="Ej: EE.UU. activa equipo de bÃºsqueda y rescate para Venezuela">
       <label for="url">Fuente (enlace oficial, http/https)</label>
       <input id="url" inputmode="url" placeholder="https://...">
       <div class="row">
         <div style="flex:1;min-width:140px"><label for="date">Fecha</label><input id="date" type="date"></div>
       </div>
       <label for="note">Nota corta (opcional)</label>
-      <textarea id="note" maxlength="280" placeholder="Una línea de contexto. Sin cifras sin fuente."></textarea>
+      <textarea id="note" maxlength="280" placeholder="Una lÃ­nea de contexto. Sin cifras sin fuente."></textarea>
       <div class="row" style="margin-top:13px">
         <button class="btn" id="publish">Publicar</button>
         <button class="btn ghost" id="logout">Salir</button>
-        <a href="/" style="margin-left:auto;font-size:13px">Ver página pública →</a>
+        <a href="/" style="margin-left:auto;font-size:13px">Ver pÃ¡gina pÃºblica â†’</a>
       </div>
       <div class="msg" id="formMsg"></div>
     </div>
@@ -94,16 +94,16 @@
 
   function renderList(items){
     var box=$("list");
-    if(!items||!items.length){box.innerHTML='<div class="note">Aún no hay publicaciones.</div>';return;}
+    if(!items||!items.length){box.innerHTML='<div class="note">AÃºn no hay publicaciones.</div>';return;}
     box.innerHTML=items.map(function(it){
-      var meta=[it.date,it.note].filter(Boolean).map(esc).join(" · ");
+      var meta=[it.date,it.note].filter(Boolean).map(esc).join(" Â· ");
       return '<div class="item"><div class="t">'+esc(it.title)+'</div>'+
-        '<div class="m">'+(meta?meta+' — ':'')+esc(it.url)+'</div>'+
+        '<div class="m">'+(meta?meta+' â€” ':'')+esc(it.url)+'</div>'+
         '<button class="btn danger" data-id="'+esc(it.id)+'">Eliminar</button></div>';
     }).join("");
     box.querySelectorAll("button[data-id]").forEach(function(b){
       b.addEventListener("click",function(){
-        if(!confirm("¿Eliminar esta publicación?"))return;
+        if(!confirm("Â¿Eliminar esta publicaciÃ³n?"))return;
         api("DELETE",{id:b.getAttribute("data-id")}).then(function(r){if(r.ok)renderList(r.data.items);else alert(r.data.error||"Error");});
       });
     });
@@ -111,17 +111,17 @@
 
   function enter(){
     pass=$("pw").value;
-    if(!pass){show($("loginMsg"),"Escribe la contraseña.");return;}
-    // Validamos intentando una escritura vacía controlada: usamos GET para datos y una POST de prueba mínima no; mejor: POST inválida solo valida auth.
+    if(!pass){show($("loginMsg"),"Escribe la contraseÃ±a.");return;}
+    // Validamos intentando una escritura vacÃ­a controlada: usamos GET para datos y una POST de prueba mÃ­nima no; mejor: POST invÃ¡lida solo valida auth.
     api("POST",{__check:true}).then(function(r){
-      if(r.status===401){show($("loginMsg"),r.data.error||"Contraseña incorrecta.");return;}
-      // 400 (falta titular) significa que la contraseña SÍ es correcta.
+      if(r.status===401){show($("loginMsg"),r.data.error||"ContraseÃ±a incorrecta.");return;}
+      // 400 (falta titular) significa que la contraseÃ±a SÃ es correcta.
       if(r.status===400||r.ok){
         $("login").classList.add("hide");$("editor").classList.remove("hide");
         var d=new Date();$("date").value=d.toISOString().slice(0,10);
         api("GET").then(function(g){renderList(g.data.items);});
       }else{show($("loginMsg"),r.data.error||("Error "+r.status));}
-    }).catch(function(){show($("loginMsg"),"No se pudo conectar con el servidor. ¿Configuraste el backend?");});
+    }).catch(function(){show($("loginMsg"),"No se pudo conectar con el servidor. Â¿Configuraste el backend?");});
   }
 
   function publish(){
@@ -129,7 +129,7 @@
     var body={title:$("title").value,url:$("url").value,date:$("date").value,note:$("note").value};
     if(!body.title.trim()){show($("formMsg"),"Falta el titular.");return;}
     api("POST",body).then(function(r){
-      if(r.ok){$("title").value="";$("url").value="";$("note").value="";show($("formMsg"),"Publicado ✓",true);renderList(r.data.items);}
+      if(r.ok){$("title").value="";$("url").value="";$("note").value="";show($("formMsg"),"Publicado âœ“",true);renderList(r.data.items);}
       else show($("formMsg"),r.data.error||("Error "+r.status));
     }).catch(function(){show($("formMsg"),"No se pudo publicar.");});
   }
@@ -142,3 +142,4 @@
 </script>
 </body>
 </html>
+
